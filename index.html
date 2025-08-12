@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Canva-AI Export — Slides naar PNG & PDF (A4)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    .slide { display:none; }
+    .slide.active { display:block; }
+    @media print {
+      #app-header, #controls { display:none !important; }
+      body { margin: 0; }
+      .slide { display:block !important; page-break-after: always; }
+      .slide:last-child { page-break-after: auto; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50">
+  <header id="app-header" class="bg-white border-b shadow-sm">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
+      <h1 class="font-bold text-xl">Canva-AI Export</h1>
+      <div class="flex gap-2" id="controls">
+        <button onclick="downloadCurrentSlideAsPNG()" class="px-3 py-2 rounded bg-emerald-600 text-white">🖼️ PNG (huidige)</button>
+        <button onclick="downloadAllSlidesAsPNG()" class="px-3 py-2 rounded bg-purple-600 text-white">📸 PNG (alle)</button>
+        <button onclick="downloadAllSlidesAsPDF()" class="px-3 py-2 rounded bg-blue-600 text-white">📄 PDF (A4)</button>
+        <button onclick="window.print()" class="px-3 py-2 rounded bg-gray-200">🖨️ Print</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto p-4">
+    <!-- Vervang deze 3 slides met jouw gegenereerde content -->
+    <div class="slide active bg-white rounded-xl shadow p-8 min-h-[900px]">
+      <h2 class="text-3xl font-bold mb-6">Slide 1 — Titel</h2>
+      <p class="text-gray-600">Voorbeeldinhoud. Elke “slide” wordt op 1 PDF-pagina gezet.</p>
+      <div class="mt-6 h-64 rounded-lg border-2 border-dashed grid place-items-center text-gray-400">📊 Chart placeholder</div>
+    </div>
+
+    <div class="slide bg-white rounded-xl shadow p-8 min-h-[900px]">
+      <h2 class="text-3xl font-bold mb-6">Slide 2 — Data</h2>
+      <ul class="list-disc ml-6 space-y-2">
+        <li>P/E: 25.4</li>
+        <li>ROE: 32%</li>
+        <li>FCF: € 12.3B</li>
+      </ul>
+    </div>
+
+    <div class="slide bg-white rounded-xl shadow p-8 min-h-[900px]">
+      <h2 class="text-3xl font-bold mb-6">Slide 3 — Conclusie</h2>
+      <p class="text-gray-600">BUY — koersdoel €175 (12m)</p>
+    </div>
+
+    <div class="mt-6 flex gap-2">
+      <button onclick="prev()" class="px-3 py-2 rounded bg-gray-100">← Vorige</button>
+      <button onclick="next()" class="px-3 py-2 rounded bg-blue-600 text-white">Volgende →</button>
+      <div class="ml-auto text-sm text-gray-500"><span id="counter">Slide 1 van 3</span></div>
+    </div>
+  </main>
+
+  <script>
+    const slides = document.querySelectorAll('.slide');
+    let idx = 0;
+    const counter = document.getElementById('counter');
+    const show = (i) => {
+      slides[idx].classList.remove('active');
+      idx = (i + slides.length) % slides.length;
+      slides[idx].classList.add('active');
+      counter.textContent = `Slide ${idx+1} van ${slides.length}`;
+    };
+    const prev = () => show(idx-1);
+    const next = () => show(idx+1);
+
+    async function capture(element) {
+      const canvas = await html2canvas(element, { scale: 2, backgroundColor: '#ffffff' });
+      return canvas;
+    }
+    async function downloadCurrentSlideAsPNG() {
+      const canvas = await capture(slides[idx]);
+      const url = canvas.toDataURL('image/png');
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Slide_${idx+1}.png`;
+      a.click();
+    }
+    async function downloadAllSlidesAsPNG() {
+      for (let i=0;i<slides.length;i++) {
+        const wasActive = slides[i].classList.contains('active');
+        slides[i].classList.add('active');
+        const canvas = await capture(slides[i]);
+        const url = canvas.toDataURL('image/png');
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Slide_${i+1}.png`;
+        a.click();
+        if (!wasActive) slides[i].classList.remove('active');
+        await new Promise(r => setTimeout(r, 200));
+      }
+    }
+    async function downloadAllSlidesAsPDF() {
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+      const pageW = 210, pageH = 297;
+      const margin = 10;
+      for (let i=0;i<slides.length;i++) {
+        const wasActive = slides[i].classList.contains('active');
+        slides[i].classList.add('active');
+        const canvas = await capture(slides[i]);
+        const imgData = canvas.toDataURL('image/jpeg', 0.95);
+        const imgW = canvas.width;
+        const imgH = canvas.height;
+        const ratio = Math.min((pageW - 2*margin)/imgW, (pageH - 2*margin)/imgH);
+        const w = imgW * ratio;
+        const h = imgH * ratio;
+        const x = (pageW - w) / 2;
+        const y = (pageH - h) / 2;
+        if (i>0) pdf.addPage();
+        pdf.addImage(imgData, 'JPEG', x, y, w, h);
+        if (!wasActive) slides[i].classList.remove('active');
+      }
+      pdf.save('slides_export.pdf');
+    }
+  </script>
+</body>
+</html>
